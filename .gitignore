@@ -1,0 +1,5 @@
+# Clangd
+.cache
+
+# CMake
+build
