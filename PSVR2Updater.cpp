@@ -1,10 +1,12 @@
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <libusb.h>
 #include <iostream>
 #include <fstream>
 #include <iomanip>
+#include <string>
 #include <string_view>
 
 #define VID_SONY            0x054c
@@ -36,6 +38,13 @@ struct CupHeader {
 std::ifstream fw_file;
 libusb_context *ctx = NULL;
 libusb_device_handle *handle = NULL;
+
+// Assumes Sony's PS4/PS5 convention: BCD major.minor in the upper 16 bits, internal build in the lower 16 bits (e.g. 0x07400001 -> 7.40)
+std::string format_version(uint32_t version) {
+    char buf[12];
+    std::snprintf(buf, sizeof(buf), "%X.%02X", (version >> 24) & 0xFF, (version >> 16) & 0xFF);
+    return buf;
+}
 
 void cleanup() {
     if (fw_file.is_open()) fw_file.close();
@@ -133,8 +142,10 @@ int main(int argc, char *argv[]) {
 
     std::cout << std::endl
                 << "--- PSVR2 Firmware Information ---" << std::endl
-                << "Version:          0x" << std::hex << std::uppercase << std::setw(8) << std::setfill('0') << fw_info->Version << std::endl
-                << "Recovery Version: 0x" << std::hex << std::uppercase << std::setw(8) << std::setfill('0') << fw_info->RecoveryVersion << std::dec << std::endl
+                << "Version:          " << format_version(fw_info->Version) << std::endl
+                << "Version (raw):    0x" << std::hex << std::uppercase << std::setw(8) << std::setfill('0') << fw_info->Version << std::dec << std::endl
+                << "Recovery Version: " << format_version(fw_info->RecoveryVersion) << std::endl
+                << "Recovery (raw):   0x" << std::hex << std::uppercase << std::setw(8) << std::setfill('0') << fw_info->RecoveryVersion << std::dec << std::endl
                 << "Commit Hash:      " << commit.substr(0, commit.find('\0')) << std::endl
                 << "PCB ID:           " << pcb.substr(0, pcb.find('\0')) << std::endl
                 << "----------------------------------" << std::endl << std::endl;
@@ -147,7 +158,8 @@ int main(int argc, char *argv[]) {
 
     char response;
     std::cout << "Target firmware file: " << filepath << " (" << file_size << " bytes)" << std::endl;
-    std::cout << "File firmware version: 0x" << std::hex << std::uppercase << std::setw(8) << std::setfill('0') << cup_hdr.version << std::dec << std::endl;
+    std::cout << "File firmware version: " << format_version(cup_hdr.version) << std::endl;
+    std::cout << "File firmware version (raw): 0x" << std::hex << std::uppercase << std::setw(8) << std::setfill('0') << cup_hdr.version << std::dec << std::endl;
     std::cout << "Are you absolutely sure you want to flash this firmware to the headset? (y/N): ";
     std::cin >> response;
 
